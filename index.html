@@ -24,6 +24,8 @@ img{display:block;max-width:100%}
 #intro{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;overflow:hidden;
   background:var(--noise),radial-gradient(ellipse at 50% 44%,#7e1629 0%,#4a0a18 38%,#1e0410 74%,#0b0105 100%);transition:opacity 1.4s ease,visibility 1.4s}
 #intro.gone{opacity:0;visibility:hidden}
+/* hold the intro sequence until fonts are ready, so text doesn't swap mid-animation */
+#intro.wait,#intro.wait *,#intro.wait *::before,#intro.wait *::after{animation-play-state:paused!important}
 .jali{position:absolute;inset:0;width:100%;height:100%;-webkit-mask-image:radial-gradient(ellipse at center,transparent 22%,#000 78%);mask-image:radial-gradient(ellipse at center,transparent 22%,#000 78%)}
 .halo{position:absolute;left:50%;top:50%;width:min(760px,130vw);aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(236,210,143,.24),rgba(201,162,75,.07) 38%,transparent 64%);animation:haloIn 2.4s 1.3s both,breathe 5s 3.7s ease-in-out infinite;pointer-events:none}
 @keyframes haloIn{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}}
@@ -285,7 +287,7 @@ img{display:block;max-width:100%}
 <canvas id="petals"></canvas>
 
 <!-- ============ INTRO ============ -->
-<div id="intro">
+<div id="intro" class="wait">
   <svg class="jali" aria-hidden="true"><defs><pattern id="jp" width="56" height="56" patternUnits="userSpaceOnUse"><g fill="none" stroke="#c9a24b" stroke-width=".7" opacity=".32"><path d="M28 0C28 15 41 28 56 28C41 28 28 41 28 56C28 41 15 28 0 28C15 28 28 15 28 0Z"/><circle cx="28" cy="28" r="4"/><circle cx="0" cy="0" r="7"/><circle cx="56" cy="0" r="7"/><circle cx="0" cy="56" r="7"/><circle cx="56" cy="56" r="7"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#jp)"/></svg>
   <div class="halo"></div>
   <div id="dust"></div>
@@ -549,7 +551,15 @@ img{display:block;max-width:100%}
 
   /* ===== Envelope open ===== */
   const env=document.getElementById('env'),intro=document.getElementById('intro');let opened=false;
-  function open(){if(opened)return;opened=true;env.classList.remove('idle');env.classList.add('open');intro.classList.add('opened');
+  const IF=['40px "Great Vibes"','28px Amiri','11px Cinzel'],fs=document.fonts;
+  const fontsIn=new Promise(r=>{(function p(){if(!fs||(fs.size&&IF.every(f=>fs.check(f))))return r();IF.forEach(f=>fs.load(f).catch(()=>{}));setTimeout(p,60)})()});
+  Promise.race([fontsIn,new Promise(r=>setTimeout(r,2500))]).then(()=>intro.classList.remove('wait'));
+  function open(){if(opened)return;opened=true;
+    /* freeze the envelope where it is (mid-hover / mid-fade), then ease it home instead of snapping */
+    const cs=getComputedStyle(env),tf=cs.transform,op=cs.opacity;
+    env.style.animation='none';env.style.transform=tf==='none'?'':tf;env.style.opacity=op;void env.offsetWidth;
+    env.style.transition='transform .6s cubic-bezier(.2,.8,.2,1),opacity .6s';env.style.transform='';env.style.opacity='';
+    intro.classList.remove('wait');env.classList.remove('idle');env.classList.add('open');intro.classList.add('opened');
     setTimeout(()=>burst(W<700?34:70,true),1000);
     setTimeout(()=>intro.classList.add('part'),1700);
     setTimeout(()=>env.classList.add('zoom'),3000);
